@@ -22,6 +22,19 @@
 - 会话过期：`errcode: -14`，需重新扫码
 - 以上全部由 SDK 自动处理（context_token 缓存、重登录、凭证持久化），网关不直接实现协议
 
+### SDK 源码核实的事实（2026-07-19，`@pinixai/weixin-bot@1.2.0` / `weixin-bot-sdk@0.2.0`）
+
+- 凭证参数是 `tokenPath` / `token_path`（完整文件路径，非目录），默认 `~/.weixin-bot/credentials.json`
+- 消息对象字段：Node 归一化对象用 camelCase（`msg.userId`、`msg.text`、`msg.type`、`msg.timestamp`），Python 全 snake_case；`msg.raw` 保留协议原始字段（snake_case）
+- **协议没有用户昵称字段**（只有 user id）；**归一化消息没有 id 字段**，消息 id 只能从 `raw.message_id`（number）取
+- 消息类型：`msg.type` ∈ `text | image | voice | file | video`
+- `bot.send()` / `bot.sendTyping()` 在无缓存 context_token 时**抛异常**（"No cached context token..."）；`stopTyping` 无 token 时静默返回；空文本抛"Message text cannot be empty."
+- **没有 `logged_in` 属性或 session 过期事件**；`errcode: -14` 由 SDK 在轮询循环内静默处理（删凭证文件 → 自动重新扫码，二维码 URL 打到 stderr）
+- `reply()` 自动取消 typing；typing ticket 获取与缓存由 SDK 内部处理
+- Node `run()` 返回 Promise（不 await 即非阻塞）；Python `run()` **同步阻塞**（内部 `asyncio.run`），`stop()` 可跨线程调用
+- 长文本由 SDK 硬切 2000 字符分片（非智能断行），MVP 接受此行为
+- Node 要求 `>= 22`（ESM、零运行时依赖）；Python 要求 `>= 3.11`（依赖仅 aiohttp）
+
 ## 2. 已确认的关键决策
 
 | 决策点 | 结论 |
@@ -53,13 +66,14 @@ POST {AGENT_WEBHOOK_URL}
 Content-Type: application/json
 
 {
-  "msg_id": "string",
+  "msg_id": "string（由 raw.message_id 转字符串）",
   "user_id": "string",
-  "user_name": "string",
   "text": "string",
   "ts": 1721376000
 }
 ```
+
+（协议无用户昵称字段，payload 不含 `user_name`；如未来需要展示名，网关自行维护 user_id → 名称映射。）
 
 agent 同步响应：
 
@@ -88,7 +102,8 @@ GET /health
 { "ok": true, "logged_in": true, "cached_users": 3 }
 ```
 
-- `logged_in: false` 表示会话过期（-14），等待重新扫码
+- SDK 无登录状态 API，`logged_in` 以"凭证文件是否存在"为代理指标：SDK 处理 -14 时会删除凭证文件并自动重新扫码，扫码完成后文件重建
+- `cached_users` 为本进程运行期间见过消息的 user 数
 
 ## 5. 消息流
 
@@ -104,13 +119,13 @@ GET /health
 | 模块 | 职责 | 依赖 |
 |---|---|---|
 | `config` | 读取环境变量：端口、`AGENT_WEBHOOK_URL`、凭证目录、webhook 超时 | 无 |
-| `bot` | 封装 SDK：login、onMessage、reply、sendTyping、stopTyping、send、登录状态查询 | SDK |
+| `bot` | 封装 SDK：login、onMessage、reply、sendTyping、stopTyping、send | SDK |
 | `dispatcher` | typing 生命周期管理、调 agent webhook、超时与错误处理 | bot、config |
 | `server` | 本地 HTTP 服务：`POST /send`、`GET /health` | bot、config |
 
 ## 7. 错误处理
 
-- `errcode: -14`（会话过期）：SDK 自动触发重新扫码登录；`/health` 的 `logged_in` 变为 false
+- `errcode: -14`（会话过期）：SDK 在轮询循环内静默处理（清凭证 → 自动重新扫码，新二维码 URL 输出到 stderr）；`/health` 的 `logged_in` 通过凭证文件是否存在间接反映
 - 凭证持久化在本地目录（默认 `./.credentials`），重启免扫码
 - webhook 超时/失败：见 4.1
 - SDK 长轮询内部错误：SDK 自带重试；网关进程崩溃由用户自行重启（MVP 不做进程守护）
@@ -122,7 +137,8 @@ GET /health
 | `PORT` | `8787` | 本地 HTTP 服务端口 |
 | `AGENT_WEBHOOK_URL` | 必填 | 默认 agent 的消息 webhook |
 | `WEBHOOK_TIMEOUT_MS` | `60000` | webhook 调用超时 |
-| `CREDENTIALS_DIR` | `./.credentials` | 登录凭证存储目录 |
+| `TYPING_KEEPALIVE_MS` | `5000` | 等待 webhook 期间 typing 保活间隔 |
+| `CREDENTIALS_DIR` | `./.credentials` | 登录凭证存储目录（传给 SDK 的是 `{dir}/credentials.json` 完整路径） |
 
 ## 9. 测试
 
