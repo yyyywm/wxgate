@@ -5,6 +5,7 @@ from aiohttp import web
 from .bot import create_bot
 from .config import load_config
 from .dispatcher import create_dispatcher
+from .qrcode import install_qrcode_renderer
 from .server import create_app
 
 
@@ -27,6 +28,7 @@ def main() -> None:
     threading.Thread(target=_run_http, args=(app, config.port), daemon=True).start()
     print(f"[gateway] listening on 127.0.0.1:{config.port}", flush=True)
 
+    install_qrcode_renderer()
     bot.login()
     bot.run()  # 同步阻塞，内部 asyncio.run
 
