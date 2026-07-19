@@ -380,8 +380,9 @@ test("media message gets unsupported reply, no typing, no webhook", async () => 
 test("text message: typing starts, webhook called, reply sent without stopTyping", async () => {
   const bot = new FakeBot();
   const server = respondWith({ reply: "pong" });
+  let dispatcher!: ReturnType<typeof createDispatcher>;
   await withListeningServer(server, async (url) => {
-    const dispatcher = createDispatcher(bot, { ...opts, agentWebhookUrl: url });
+    dispatcher = createDispatcher(bot, { ...opts, agentWebhookUrl: url });
     await dispatcher.handleMessage(textMsg());
   });
   assert.deepEqual(bot.replies, ["pong"]);
