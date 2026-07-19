@@ -8,7 +8,7 @@
     "start": "node --experimental-strip-types src/main.ts",
     "test": "node --experimental-strip-types --test tests/**/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "postinstall": "cd node_modules/@pinixai/weixin-bot && npx tsc"
+    "postinstall": "cd node_modules/@pinixai/weixin-bot && node ../../typescript/lib/tsc.js"
   },
   "dependencies": {
     "@pinixai/weixin-bot": "1.2.0"
