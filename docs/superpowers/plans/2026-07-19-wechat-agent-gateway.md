@@ -917,8 +917,8 @@ def test_load_config_reads_overrides():
 
 - [ ] **Step 3: 跑测试确认失败**
 
-Run: `cd gateway-py && python -m venv .venv && source .venv/Scripts/activate && pip install -e ".[dev]" && python -m pytest tests/ -v`
-（Windows Git Bash 用 `.venv/Scripts/activate`；POSIX 用 `.venv/bin/activate`）
+Run: `cd gateway-py && conda activate web && pip install -e ".[dev]" && python -m pytest tests/ -v`
+（使用 conda `web` 环境，要求 Python >= 3.11）
 Expected: FAIL（`ModuleNotFoundError: No module named 'gateway.config'`）
 
 - [ ] **Step 4: 写最小实现**
@@ -1578,7 +1578,7 @@ Expected: 输出 `[gateway] listening on 127.0.0.1:8787`，随后 SDK 在 stderr
 要求 Python >= 3.11。
 
 ```bash
-python -m venv .venv && source .venv/Scripts/activate   # POSIX: .venv/bin/activate
+conda activate web   # conda web 环境，Python >= 3.11
 pip install -e ".[dev]"
 export AGENT_WEBHOOK_URL=http://127.0.0.1:9000/webhook
 python -m gateway.main   # 首次运行扫码登录；凭证保存在 ./.credentials/
@@ -1613,7 +1613,7 @@ git commit -m "feat(py): wire bot factory and main entrypoint"
 
 - [ ] **Step 1: 写 echo agent**
 
-`examples/echo_agent.py`（依赖 aiohttp，可复用 gateway-py 的 venv）：
+`examples/echo_agent.py`（依赖 aiohttp，可复用 gateway-py 的 conda web 环境）：
 
 ```python
 """最小 echo agent：按契约接收网关 webhook 并同步返回 reply。"""

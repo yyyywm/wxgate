@@ -19,9 +19,9 @@ npm start
 ```
 
 ```bash
-# Python 版（要求 >= 3.11）
+# Python 版（要求 Python >= 3.11，使用 conda web 环境）
 cd gateway-py
-python -m venv .venv && source .venv/Scripts/activate   # POSIX: .venv/bin/activate
+conda activate web
 pip install -e ".[dev]"
 export AGENT_WEBHOOK_URL=http://127.0.0.1:9000/webhook
 python -m gateway.main
