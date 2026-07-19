@@ -1017,6 +1017,17 @@ async def test_returns_none_when_reply_missing_or_empty():
         assert await call_agent_webhook(url, PAYLOAD, 5000) is None
 
 
+async def test_returns_none_for_non_dict_json_body():
+    async def handler(_request: web.Request) -> web.Response:
+        return web.json_response([])
+
+    app = web.Application()
+    app.router.add_post("/webhook", handler)
+    async with make_client(app) as client:
+        url = str(client.make_url("/webhook"))
+        assert await call_agent_webhook(url, PAYLOAD, 5000) is None
+
+
 async def test_raises_on_non_200():
     async def handler(_request: web.Request) -> web.Response:
         return web.Response(status=500)
@@ -1064,6 +1075,8 @@ async def call_agent_webhook(url: str, payload: dict[str, Any], timeout_ms: int)
             if resp.status != 200:
                 raise RuntimeError(f"agent webhook returned {resp.status}")
             body = await resp.json()
+    if body is not None and not isinstance(body, dict):
+        return None
     reply = body.get("reply")
     return reply if isinstance(reply, str) and reply else None
 ```
