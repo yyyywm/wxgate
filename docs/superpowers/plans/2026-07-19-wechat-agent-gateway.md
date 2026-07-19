@@ -479,7 +479,8 @@ export function createDispatcher(bot: BotLike, opts: DispatcherOptions) {
       } else {
         await bot.stopTyping(msg.userId).catch(() => {});
       }
-    } catch {
+    } catch (err) {
+      console.error("[gateway] agent webhook error:", err);
       await bot.stopTyping(msg.userId).catch(() => {});
       await bot.reply(msg, AGENT_DOWN_REPLY).catch(() => {});
     } finally {
@@ -1186,6 +1187,7 @@ Expected: FAIL（`ModuleNotFoundError: No module named 'gateway.dispatcher'`）
 
 ```python
 import asyncio
+import sys
 import time
 from typing import Any, Awaitable
 
@@ -1230,7 +1232,8 @@ class Dispatcher:
                 await self.bot.reply(msg, reply)  # reply 自动取消 typing
             else:
                 await _swallow(self.bot.stop_typing(msg.user_id))
-        except Exception:
+        except Exception as exc:
+            print(f"[gateway] agent webhook error: {exc}", file=sys.stderr)
             await _swallow(self.bot.stop_typing(msg.user_id))
             await _swallow(self.bot.reply(msg, AGENT_DOWN_REPLY))
         finally:
