@@ -1549,7 +1549,7 @@ def main() -> None:
 
     app = create_app(bot, credentials_dir=config.credentials_dir, seen_users=dispatcher.seen_users)
     threading.Thread(target=_run_http, args=(app, config.port), daemon=True).start()
-    print(f"[gateway] listening on 127.0.0.1:{config.port}")
+    print(f"[gateway] listening on 127.0.0.1:{config.port}", flush=True)
 
     bot.login()
     bot.run()  # 同步阻塞，内部 asyncio.run
