@@ -94,6 +94,49 @@ test("typing keepalive fires while waiting for webhook", async () => {
   assert.deepEqual(bot.replies, ["slow"]);
 });
 
+test("voice with transcript: goes through text flow, webhook receives transcript", async () => {
+  const bot = new FakeBot();
+  let payloadText: string | undefined;
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      payloadText = JSON.parse(body).text;
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ reply: "pong" }));
+    });
+  });
+  await withListeningServer(server, async (url) => {
+    const dispatcher = createDispatcher(bot, { ...opts, agentWebhookUrl: url });
+    await dispatcher.handleMessage({ userId: "u1", text: "你好", type: "voice", raw: { message_id: 7 } });
+  });
+  assert.equal(payloadText, "你好");
+  assert.deepEqual(bot.replies, ["pong"]);
+});
+
+test("voice without transcript: unsupported reply, no webhook", async () => {
+  const bot = new FakeBot();
+  const dispatcher = createDispatcher(bot, { ...opts, agentWebhookUrl: "http://127.0.0.1:1" });
+  await dispatcher.handleMessage({ userId: "u1", text: "[voice]", type: "voice", raw: { message_id: 8 } });
+  assert.deepEqual(bot.replies, ["暂不支持该消息类型"]);
+  assert.deepEqual(bot.calls, ["reply"]);
+});
+
+test("long agent reply is chunked at paragraph boundary", async () => {
+  const bot = new FakeBot();
+  const longReply = "a".repeat(1500) + "\n\n" + "b".repeat(1500);
+  const server = respondWith({ reply: longReply });
+  await withListeningServer(server, async (url) => {
+    const dispatcher = createDispatcher(bot, { ...opts, agentWebhookUrl: url });
+    await dispatcher.handleMessage(textMsg());
+  });
+  assert.equal(bot.replies.length, 2);
+  for (const chunk of bot.replies) {
+    assert.ok(Array.from(chunk).length <= 2000, `chunk too long: ${Array.from(chunk).length}`);
+  }
+  assert.equal(bot.replies.join(""), longReply);
+});
+
 test("wechat reply failure: no agent-down reply, no stopTyping", async () => {
   const bot = new FakeBot();
   bot.failNextReply = true;

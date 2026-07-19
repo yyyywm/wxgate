@@ -1,5 +1,6 @@
 import type { BotLike, IncomingMessageLike } from "./bot.ts";
 import { callAgentWebhook } from "./webhook.ts";
+import { chunkText } from "./chunk.ts";
 
 export interface DispatcherOptions {
   agentWebhookUrl: string;
@@ -15,7 +16,8 @@ export function createDispatcher(bot: BotLike, opts: DispatcherOptions) {
 
   async function handleMessage(msg: IncomingMessageLike): Promise<void> {
     seenUsers.add(msg.userId);
-    if (msg.type !== "text") {
+    const isText = msg.type === "text" || (msg.type === "voice" && msg.text !== "[voice]");
+    if (!isText) {
       await bot.reply(msg, UNSUPPORTED_REPLY).catch(() => {});
       return;
     }
@@ -35,14 +37,16 @@ export function createDispatcher(bot: BotLike, opts: DispatcherOptions) {
         opts.webhookTimeoutMs,
       );
       if (reply) {
-        await bot.reply(msg, reply).catch((err) => {
-          console.error("[gateway] wechat reply error:", err);
-        }); // reply 自动取消 typing
+        for (const chunk of chunkText(reply)) {
+          await bot.reply(msg, chunk).catch((err) => {
+            console.error(`[gateway] wechat reply error (user ${msg.userId}):`, err);
+          });
+        } // reply 自动取消 typing
       } else {
         await bot.stopTyping(msg.userId).catch(() => {});
       }
     } catch (err) {
-      console.error("[gateway] agent webhook error:", err);
+      console.error(`[gateway] agent webhook error (user ${msg.userId}):`, err);
       await bot.stopTyping(msg.userId).catch(() => {});
       await bot.reply(msg, AGENT_DOWN_REPLY).catch(() => {});
     } finally {
