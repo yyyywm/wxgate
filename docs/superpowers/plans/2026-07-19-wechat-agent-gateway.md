@@ -1,5 +1,7 @@
 # WeChat Agent Gateway 实现计划
 
+> **⚠️ 历史文档（2026-07-19 当日已偏离）：** 本计划已执行完毕，但其后发生了两项变更——(1) `gateway-py/` Python 实现已删除，仅保留 Node.js 实现；(2) SDK 已从 `@pinixai/weixin-bot` 迁移至 `@wechatbot/wechatbot`（分片、QR 回调、context_token 持久化均由新 SDK 内置，`chunk` 模块已删）。当前事实以 spec 为准：`docs/superpowers/specs/2026-07-19-wechat-gateway-design.md`。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 实现两个行为一致的微信网关（Node.js + Python），把 iLink Bot SDK 封装成本地 HTTP 接口，让任意 agent 通过 webhook 收发微信消息。
