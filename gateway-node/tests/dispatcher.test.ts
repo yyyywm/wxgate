@@ -122,21 +122,6 @@ test("voice without transcript: unsupported reply, no webhook", async () => {
   assert.deepEqual(bot.calls, ["reply"]);
 });
 
-test("long agent reply is chunked at paragraph boundary", async () => {
-  const bot = new FakeBot();
-  const longReply = "a".repeat(1500) + "\n\n" + "b".repeat(1500);
-  const server = respondWith({ reply: longReply });
-  await withListeningServer(server, async (url) => {
-    const dispatcher = createDispatcher(bot, { ...opts, agentWebhookUrl: url });
-    await dispatcher.handleMessage(textMsg());
-  });
-  assert.equal(bot.replies.length, 2);
-  for (const chunk of bot.replies) {
-    assert.ok(Array.from(chunk).length <= 2000, `chunk too long: ${Array.from(chunk).length}`);
-  }
-  assert.equal(bot.replies.join(""), longReply);
-});
-
 test("wechat reply failure: no agent-down reply, no stopTyping", async () => {
   const bot = new FakeBot();
   bot.failNextReply = true;

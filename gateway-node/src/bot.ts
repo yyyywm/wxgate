@@ -1,4 +1,4 @@
-/** SDK 归一化消息的最小结构（WeixinBot 的 IncomingMessage 结构上兼容） */
+/** SDK 归一化消息的最小结构（WeChatBot 的 IncomingMessage 结构上兼容） */
 export interface IncomingMessageLike {
   userId: string;
   text: string;
@@ -15,11 +15,19 @@ export interface BotLike {
 }
 
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
-import { WeixinBot } from "@pinixai/weixin-bot";
+import { WeChatBot } from "@wechatbot/wechatbot";
+import { renderQr } from "./qrcode.ts";
 
-/** 创建真实 SDK 实例（WeixinBot 的方法签名与 BotLike 结构兼容） */
-export function createBot(credentialsDir: string): WeixinBot {
+/** 创建真实 SDK 实例（WeChatBot 的方法签名与 BotLike 结构兼容） */
+export function createBot(credentialsDir: string): WeChatBot {
   mkdirSync(credentialsDir, { recursive: true });
-  return new WeixinBot({ tokenPath: join(credentialsDir, "credentials.json") });
+  return new WeChatBot({
+    storage: "file",
+    storageDir: credentialsDir,
+    loginCallbacks: {
+      onQrUrl: (url) => renderQr(url),
+      onScanned: () => console.log("[gateway] 已扫码，请在微信中确认登录"),
+      onExpired: () => console.log("[gateway] 二维码已过期，正在重新获取"),
+    },
+  });
 }

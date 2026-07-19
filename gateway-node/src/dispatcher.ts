@@ -1,6 +1,5 @@
 import type { BotLike, IncomingMessageLike } from "./bot.ts";
 import { callAgentWebhook } from "./webhook.ts";
-import { chunkText } from "./chunk.ts";
 
 export interface DispatcherOptions {
   agentWebhookUrl: string;
@@ -37,11 +36,10 @@ export function createDispatcher(bot: BotLike, opts: DispatcherOptions) {
         opts.webhookTimeoutMs,
       );
       if (reply) {
-        for (const chunk of chunkText(reply)) {
-          await bot.reply(msg, chunk).catch((err) => {
-            console.error(`[gateway] wechat reply error (user ${msg.userId}):`, err);
-          });
-        } // reply 自动取消 typing
+        // SDK 内部已按 2000 字语义边界分片；reply 自动取消 typing
+        await bot.reply(msg, reply).catch((err) => {
+          console.error(`[gateway] wechat reply error (user ${msg.userId}):`, err);
+        });
       } else {
         await bot.stopTyping(msg.userId).catch(() => {});
       }

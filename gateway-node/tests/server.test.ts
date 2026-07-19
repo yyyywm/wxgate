@@ -44,7 +44,7 @@ test("POST /send ok", async () => {
 
 test("POST /send without context_token returns 409", async () => {
   const bot = new FakeBot();
-  bot.failWith = new Error("No cached context token for user u9. Reply to an incoming message first.");
+  bot.failWith = new Error("No context_token cached for user u9. A message from this user must be received first.");
   const server = createServer(bot, serverOpts);
   await withListeningServer(server, async (url) => {
     const res = await fetch(`${url}/send`, {

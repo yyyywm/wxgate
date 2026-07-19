@@ -54,7 +54,7 @@ export function createServer(bot: BotLike, opts: ServerOptions): http.Server {
         sendJson(res, 200, { ok: true });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        if (message.includes("No cached context token")) {
+        if (message.includes("No context_token cached")) {
           sendJson(res, 409, { ok: false, error: "no context_token for user" });
         } else if (message.includes("cannot be empty")) {
           sendJson(res, 400, { ok: false, error: "text cannot be empty" });
