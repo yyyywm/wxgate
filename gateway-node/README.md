@@ -9,7 +9,7 @@
 ```bash
 npm install
 export AGENT_WEBHOOK_URL=http://127.0.0.1:9000/webhook
-npm start   # 首次运行扫码登录；凭证保存在 ./.credentials/
+npm start   # 首次运行扫码登录（终端直接渲染二维码）；凭证保存在 ./.credentials/
 ```
 
 注意：不要用 `--ignore-scripts` 安装——postinstall 需要为 SDK 构建 `dist/`（上游发布的 tarball 缺失）。若已跳过，运行 `npm run postinstall` 手动补建。

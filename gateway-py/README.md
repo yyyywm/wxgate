@@ -10,7 +10,7 @@
 python -m venv .venv && source .venv/Scripts/activate   # POSIX: .venv/bin/activate
 pip install -e ".[dev]"
 export AGENT_WEBHOOK_URL=http://127.0.0.1:9000/webhook
-python -m gateway.main   # 首次运行扫码登录；凭证保存在 ./.credentials/
+python -m gateway.main   # 首次运行扫码登录（终端直接渲染二维码）；凭证保存在 ./.credentials/
 ```
 
 ## 配置
