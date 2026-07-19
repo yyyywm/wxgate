@@ -13,3 +13,13 @@ export interface BotLike {
   reply(msg: IncomingMessageLike, text: string): Promise<void>;
   send(userId: string, text: string): Promise<void>;
 }
+
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { WeixinBot } from "@pinixai/weixin-bot";
+
+/** 创建真实 SDK 实例（WeixinBot 的方法签名与 BotLike 结构兼容） */
+export function createBot(credentialsDir: string): WeixinBot {
+  mkdirSync(credentialsDir, { recursive: true });
+  return new WeixinBot({ tokenPath: join(credentialsDir, "credentials.json") });
+}
