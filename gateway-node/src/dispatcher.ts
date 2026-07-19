@@ -1,0 +1,52 @@
+import type { BotLike, IncomingMessageLike } from "./bot.ts";
+import { callAgentWebhook } from "./webhook.ts";
+
+export interface DispatcherOptions {
+  agentWebhookUrl: string;
+  webhookTimeoutMs: number;
+  typingKeepaliveMs: number;
+}
+
+const UNSUPPORTED_REPLY = "暂不支持该消息类型";
+const AGENT_DOWN_REPLY = "agent 无响应，请稍后再试";
+
+export function createDispatcher(bot: BotLike, opts: DispatcherOptions) {
+  const seenUsers = new Set<string>();
+
+  async function handleMessage(msg: IncomingMessageLike): Promise<void> {
+    seenUsers.add(msg.userId);
+    if (msg.type !== "text") {
+      await bot.reply(msg, UNSUPPORTED_REPLY);
+      return;
+    }
+    await bot.sendTyping(msg.userId).catch(() => {});
+    const keepalive = setInterval(() => {
+      void bot.sendTyping(msg.userId).catch(() => {});
+    }, opts.typingKeepaliveMs);
+    try {
+      const reply = await callAgentWebhook(
+        opts.agentWebhookUrl,
+        {
+          msg_id: String(msg.raw.message_id ?? ""),
+          user_id: msg.userId,
+          text: msg.text,
+          ts: Math.floor(Date.now() / 1000),
+        },
+        opts.webhookTimeoutMs,
+      );
+      if (reply) {
+        await bot.reply(msg, reply); // reply 自动取消 typing
+      } else {
+        await bot.stopTyping(msg.userId).catch(() => {});
+      }
+    } catch (err) {
+      console.error("[gateway] agent webhook error:", err);
+      await bot.stopTyping(msg.userId).catch(() => {});
+      await bot.reply(msg, AGENT_DOWN_REPLY).catch(() => {});
+    } finally {
+      clearInterval(keepalive);
+    }
+  }
+
+  return { handleMessage, seenUsers };
+}
