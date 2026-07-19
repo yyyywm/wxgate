@@ -1,6 +1,6 @@
 # wxgate — WeChat Agent Gateway
 
-让所有 agent 通过统一的本地 HTTP 接口接入微信（基于微信 iLink Bot API 与 [epiral/weixin-bot](https://github.com/epiral/weixin-bot) SDK）。
+让所有 agent 通过统一的本地 HTTP 接口接入微信（基于微信 iLink Bot API 与 [corespeed-io/wechatbot](https://github.com/corespeed-io/wechatbot) SDK）。
 
 ```
 微信用户 ←→ iLink API ←→ [Gateway: SDK + 本地 HTTP] ←webhook/HTTP→ 你的 Agent
@@ -8,23 +8,13 @@
 
 ## 快速开始（5 分钟跑通）
 
-**第 1 步：启动网关**（两套实现契约一致，按生态任选其一）
+**第 1 步：启动网关**（Node.js 实现，要求 >= 22.6）
 
 ```bash
-# Node.js 版（要求 >= 22.6）
 cd gateway-node
-npm install        # 注意：不要用 --ignore-scripts（postinstall 要为 SDK 构建 dist）
+npm install
 export AGENT_WEBHOOK_URL=http://127.0.0.1:9000/webhook
 npm start
-```
-
-```bash
-# Python 版（要求 Python >= 3.11，使用 conda web 环境）
-cd gateway-py
-conda activate web
-pip install -e ".[dev]"
-export AGENT_WEBHOOK_URL=http://127.0.0.1:9000/webhook
-python -m gateway.main
 ```
 
 **第 2 步：扫码登录。** 首次启动时终端会直接渲染二维码，用微信扫一扫并确认即可。凭证保存在 `./.credentials/`，之后重启免扫码；会话过期（errcode -14）时 SDK 会自动弹出新的二维码。
@@ -104,7 +94,7 @@ curl -X POST http://127.0.0.1:8787/send \
 ```
 
 - 200 `{ "ok": true }` — 已发送
-- 409 `{ "ok": false, "error": "no context_token for user" }` — 该用户从未给 bot 发过消息（或网关重启后内存中的 context_token 已失效）。协议限制：只能回复先开口的用户，无法主动发起会话
+- 409 `{ "ok": false, "error": "no context_token for user" }` — 该用户从未给 bot 发过消息。协议限制：只能回复先开口的用户，无法主动发起会话（context_token 已由 SDK 持久化到凭证目录，网关重启后仍有效）
 - 400 — body 非法或缺字段；500 — 其他 SDK 错误
 
 **健康检查**
@@ -129,8 +119,8 @@ curl http://127.0.0.1:8787/health
 ## 常见问题
 
 - **想强制重新登录**：删掉 `.credentials/` 目录再启动。
-- **/send 一直 409**：对方需要先给 bot 发过至少一条消息；且 context_token 只存内存，网关重启后失效。
-- **8787 被占用**：`PORT=8888 npm start`（py 版同理），或先杀掉占用进程。
+- **/send 一直 409**：对方需要先给 bot 发过至少一条消息；context_token 已持久化到 `.credentials/`，重启不会丢。
+- **8787 被占用**：`PORT=8888 npm start`，或先杀掉占用进程。
 - **想接多个 agent**：当前是单默认 agent——所有消息都去一个 webhook。可以在那个 webhook 里自行按前缀/关键词分发给不同 agent（如 `/code xxx` 转给编程 agent）。
 - **agent 处理很慢**：默认 60s 超时；期间微信端会一直显示"对方正在输入中"（每 5s 保活）。超时后用户收到"agent 无响应"。
 
