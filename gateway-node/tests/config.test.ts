@@ -28,3 +28,14 @@ test("loadConfig reads overrides", () => {
   assert.equal(config.credentialsDir, "/tmp/creds");
   assert.equal(config.typingKeepaliveMs, 1000);
 });
+
+test("loadConfig throws on non-numeric numeric env vars", () => {
+  assert.throws(
+    () => loadConfig({ AGENT_WEBHOOK_URL: "http://a/b", PORT: "abc" }),
+    /PORT must be a number, got: abc/,
+  );
+  assert.throws(
+    () => loadConfig({ AGENT_WEBHOOK_URL: "http://a/b", WEBHOOK_TIMEOUT_MS: "soon" }),
+    /WEBHOOK_TIMEOUT_MS must be a number/,
+  );
+});
