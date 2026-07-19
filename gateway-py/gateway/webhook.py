@@ -10,5 +10,7 @@ async def call_agent_webhook(url: str, payload: dict[str, Any], timeout_ms: int)
             if resp.status != 200:
                 raise RuntimeError(f"agent webhook returned {resp.status}")
             body = await resp.json()
+    if body is not None and not isinstance(body, dict):
+        return None
     reply = body.get("reply")
     return reply if isinstance(reply, str) and reply else None

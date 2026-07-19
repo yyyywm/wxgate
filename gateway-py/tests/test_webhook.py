@@ -60,3 +60,14 @@ async def test_raises_on_timeout():
         url = str(client.make_url("/webhook"))
         with pytest.raises(Exception):
             await call_agent_webhook(url, PAYLOAD, 100)
+
+
+async def test_returns_none_for_non_dict_json_body():
+    async def handler(_request: web.Request) -> web.Response:
+        return web.json_response([])
+
+    app = web.Application()
+    app.router.add_post("/webhook", handler)
+    async with make_client(app) as client:
+        url = str(client.make_url("/webhook"))
+        assert await call_agent_webhook(url, PAYLOAD, 5000) is None
