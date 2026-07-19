@@ -63,3 +63,4 @@ async def test_unknown_path_returns_404():
     async with TestClient(TestServer(app)) as client:
         resp = await client.get("/nope")
         assert resp.status == 404
+        assert await resp.json() == {"ok": False, "error": "not found"}

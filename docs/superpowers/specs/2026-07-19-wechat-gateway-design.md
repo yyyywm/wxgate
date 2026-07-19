@@ -94,6 +94,10 @@ POST /send
 
 - 成功：200 `{ "ok": true }`
 - 该 user 无缓存 context_token（从未说过话）：409 `{ "ok": false, "error": "no context_token for user" }`
+- 非法 JSON：400 `{ "ok": false, "error": "invalid json" }`；body 非对象或缺字段/空文本：400 `{ "ok": false, "error": "user_id and text are required" }`（空文本经 SDK 报错路径时为 `text cannot be empty`）
+- 其他 SDK 错误：500 `{ "ok": false, "error": "<message>" }`
+- 未知路径：404 `{ "ok": false, "error": "not found" }`（两语言均为 JSON）
+- 注：409/400 的判定依赖 SDK 错误消息子串（"No cached context token" / "cannot be empty"），SDK 已钉定版本（Node 1.2.0 / Python >=0.2.0），SDK 升级时需复核该约定
 
 ### 4.3 健康检查
 

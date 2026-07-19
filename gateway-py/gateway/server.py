@@ -31,7 +31,11 @@ def create_app(bot: BotLike, *, credentials_dir: str, seen_users: set[str]) -> w
                 return web.json_response({"ok": False, "error": "text cannot be empty"}, status=400)
             return web.json_response({"ok": False, "error": message}, status=500)
 
+    async def not_found(_request: web.Request) -> web.Response:
+        return web.json_response({"ok": False, "error": "not found"}, status=404)
+
     app = web.Application()
     app.router.add_get("/health", health)
     app.router.add_post("/send", send)
+    app.router.add_route("*", "/{tail:.*}", not_found)
     return app

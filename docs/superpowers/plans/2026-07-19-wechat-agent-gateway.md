@@ -1419,6 +1419,7 @@ async def test_unknown_path_returns_404():
     async with TestClient(TestServer(app)) as client:
         resp = await client.get("/nope")
         assert resp.status == 404
+        assert await resp.json() == {"ok": False, "error": "not found"}
 ```
 
 - [ ] **Step 2: 跑测试确认失败**
@@ -1464,11 +1465,17 @@ def create_app(bot: BotLike, *, credentials_dir: str, seen_users: set[str]) -> w
                 return web.json_response({"ok": False, "error": "text cannot be empty"}, status=400)
             return web.json_response({"ok": False, "error": message}, status=500)
 
+    async def not_found(_request: web.Request) -> web.Response:
+        return web.json_response({"ok": False, "error": "not found"}, status=404)
+
     app = web.Application()
     app.router.add_get("/health", health)
     app.router.add_post("/send", send)
+    app.router.add_route("*", "/{tail:.*}", not_found)
     return app
 ```
+
+（注：`/{tail:.*}` 兜底路由使未知路径也返回 JSON 404，与 node 侧 `not found` 行为一致——aiohttp 默认 404 是 text/plain。）
 
 - [ ] **Step 4: 跑测试确认通过**
 
