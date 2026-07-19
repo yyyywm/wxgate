@@ -8,9 +8,14 @@ import { withListeningServer } from "./helpers.ts";
 class FakeBot implements BotLike {
   calls: string[] = [];
   replies: string[] = [];
+  failNextReply = false;
   async sendTyping(userId: string): Promise<void> { this.calls.push(`typing:${userId}`); }
   async stopTyping(userId: string): Promise<void> { this.calls.push(`stop:${userId}`); }
   async reply(_msg: IncomingMessageLike, text: string): Promise<void> {
+    if (this.failNextReply) {
+      this.failNextReply = false;
+      throw new Error("wechat send failed");
+    }
     this.calls.push("reply");
     this.replies.push(text);
   }
@@ -87,4 +92,16 @@ test("typing keepalive fires while waiting for webhook", async () => {
   const typingCalls = bot.calls.filter((c) => c === "typing:u1").length;
   assert.ok(typingCalls >= 2, `expected keepalive typing calls, got ${typingCalls}`);
   assert.deepEqual(bot.replies, ["slow"]);
+});
+
+test("wechat reply failure: no agent-down reply, no stopTyping", async () => {
+  const bot = new FakeBot();
+  bot.failNextReply = true;
+  const server = respondWith({ reply: "pong" });
+  await withListeningServer(server, async (url) => {
+    const dispatcher = createDispatcher(bot, { ...opts, agentWebhookUrl: url });
+    await dispatcher.handleMessage(textMsg());
+  });
+  assert.ok(!bot.replies.includes("agent 无响应，请稍后再试"));
+  assert.ok(!bot.calls.includes("stop:u1"));
 });

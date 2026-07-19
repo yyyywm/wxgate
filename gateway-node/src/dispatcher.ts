@@ -11,12 +11,12 @@ const UNSUPPORTED_REPLY = "暂不支持该消息类型";
 const AGENT_DOWN_REPLY = "agent 无响应，请稍后再试";
 
 export function createDispatcher(bot: BotLike, opts: DispatcherOptions) {
-  const seenUsers = new Set<string>();
+  const seenUsers = new Set<string>(); // 进程生命周期内增长，供 /health 的 cached_users
 
   async function handleMessage(msg: IncomingMessageLike): Promise<void> {
     seenUsers.add(msg.userId);
     if (msg.type !== "text") {
-      await bot.reply(msg, UNSUPPORTED_REPLY);
+      await bot.reply(msg, UNSUPPORTED_REPLY).catch(() => {});
       return;
     }
     await bot.sendTyping(msg.userId).catch(() => {});
@@ -35,7 +35,9 @@ export function createDispatcher(bot: BotLike, opts: DispatcherOptions) {
         opts.webhookTimeoutMs,
       );
       if (reply) {
-        await bot.reply(msg, reply); // reply 自动取消 typing
+        await bot.reply(msg, reply).catch((err) => {
+          console.error("[gateway] wechat reply error:", err);
+        }); // reply 自动取消 typing
       } else {
         await bot.stopTyping(msg.userId).catch(() => {});
       }
