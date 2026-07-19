@@ -1,8 +1,0 @@
-pyproject.toml
-gateway/__init__.py
-gateway_py.egg-info/PKG-INFO
-gateway_py.egg-info/SOURCES.txt
-gateway_py.egg-info/dependency_links.txt
-gateway_py.egg-info/requires.txt
-gateway_py.egg-info/top_level.txt
-tests/test_config.py
