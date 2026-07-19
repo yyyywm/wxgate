@@ -4,6 +4,7 @@ import time
 from typing import Any, Awaitable
 
 from .bot import BotLike
+from .chunk import chunk_text
 from .webhook import call_agent_webhook
 
 UNSUPPORTED_REPLY = "暂不支持该消息类型"
@@ -28,7 +29,8 @@ class Dispatcher:
 
     async def handle_message(self, msg: Any) -> None:
         self.seen_users.add(msg.user_id)
-        if msg.type != "text":
+        is_text = msg.type == "text" or (msg.type == "voice" and msg.text != "[voice]")
+        if not is_text:
             await _swallow(self.bot.reply(msg, UNSUPPORTED_REPLY))
             return
         await _swallow(self.bot.send_typing(msg.user_id))
@@ -41,16 +43,17 @@ class Dispatcher:
                 "ts": int(time.time()),
             }, self.webhook_timeout_ms)
         except Exception as exc:
-            print(f"[gateway] agent webhook error: {exc}", file=sys.stderr)
+            print(f"[gateway] agent webhook error (user {msg.user_id}): {exc}", file=sys.stderr)
             await _swallow(self.bot.stop_typing(msg.user_id))
             await _swallow(self.bot.reply(msg, AGENT_DOWN_REPLY))
         else:
             if reply:
-                try:
-                    await self.bot.reply(msg, reply)  # reply 自动取消 typing
-                except Exception as exc:
-                    # 微信侧发送失败不能误报为 agent 无响应
-                    print(f"[gateway] wechat reply error: {exc}", file=sys.stderr)
+                for chunk in chunk_text(reply):
+                    try:
+                        await self.bot.reply(msg, chunk)  # reply 自动取消 typing
+                    except Exception as exc:
+                        # 微信侧发送失败不能误报为 agent 无响应
+                        print(f"[gateway] wechat reply error (user {msg.user_id}): {exc}", file=sys.stderr)
             else:
                 await _swallow(self.bot.stop_typing(msg.user_id))
         finally:

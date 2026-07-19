@@ -111,6 +111,36 @@ async def test_typing_keepalive_fires_while_waiting():
     assert bot.replies == ["slow"]
 
 
+async def test_voice_with_transcript_goes_through_text_flow():
+    bot = FakeBot()
+    app = make_agent_app({"reply": "pong"})
+    async with TestClient(TestServer(app)) as client:
+        dispatcher = create_dispatcher(bot, agent_webhook_url=str(client.make_url("/webhook")), **OPTS)
+        await dispatcher.handle_message(FakeMsg(text="你好", type="voice"))
+        assert app["received"][0]["text"] == "你好"
+    assert bot.replies == ["pong"]
+
+
+async def test_voice_without_transcript_gets_unsupported_reply():
+    bot = FakeBot()
+    dispatcher = create_dispatcher(bot, agent_webhook_url="http://127.0.0.1:1", **OPTS)
+    await dispatcher.handle_message(FakeMsg(text="[voice]", type="voice"))
+    assert bot.replies == ["暂不支持该消息类型"]
+    assert bot.calls == ["reply"]  # 无 typing 即证明未走文本流程
+
+
+async def test_long_reply_is_chunked():
+    bot = FakeBot()
+    reply = "a" * 1500 + "\n\n" + "b" * 1500
+    app = make_agent_app({"reply": reply})
+    async with TestClient(TestServer(app)) as client:
+        dispatcher = create_dispatcher(bot, agent_webhook_url=str(client.make_url("/webhook")), **OPTS)
+        await dispatcher.handle_message(FakeMsg())
+    assert len(bot.replies) == 2
+    assert all(len(r) <= 2000 for r in bot.replies)
+    assert "".join(bot.replies) == reply
+
+
 async def test_wechat_reply_failure_no_agent_down_reply():
     bot = FakeBot()
     bot.fail_next_reply = True
