@@ -1,4 +1,5 @@
 import { loadConfig } from "./config.ts";
+import { installQrCodeRenderer } from "./qrcode.ts";
 import { createBot } from "./bot.ts";
 import { createDispatcher } from "./dispatcher.ts";
 import { createServer } from "./server.ts";
@@ -14,5 +15,6 @@ createServer(bot, { credentialsDir: config.credentialsDir, seenUsers: dispatcher
     console.log(`[gateway] listening on 127.0.0.1:${config.port}`);
   });
 
+installQrCodeRenderer();
 await bot.login();
 await bot.run();
