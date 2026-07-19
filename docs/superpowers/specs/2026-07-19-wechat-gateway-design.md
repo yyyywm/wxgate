@@ -42,7 +42,9 @@
 | 接入形态 | 本地网关服务：单进程持有微信登录态，暴露本地 HTTP API，agent 通过 webhook 收消息、调 API 发消息 |
 | 技术栈 | Node.js（TypeScript + `@pinixai/weixin-bot`）和 Python（`weixin-bot-sdk`）各实现一套，行为一致、契约相同 |
 | 消息路由 | 单默认 agent：所有微信消息转发给一个启动时配置的 agent webhook |
-| 消息类型 | 纯文本 + typing 状态；媒体消息收到时回复"暂不支持该消息类型" |
+| 消息类型 | 纯文本 + 语音（voice 消息有转写文本时按文本处理，SDK 已归一化到 `msg.text`；无转写的 `[voice]` 占位按不支持处理）+ typing 状态；图片/文件/视频回复"暂不支持该消息类型" |
+| 长回复 | agent 回复超过 2000 字符时，网关在 `\n\n` / `\n` / 空格 边界预切分段发送（SDK 原生为 2000 字符硬切，会切断 markdown/URL） |
+| 登录体验 | 启动时拦截 stderr 检测登录 URL 并在终端渲染二维码（SDK 刻意不做 QR 渲染，留给应用层） |
 
 ## 3. 总体架构
 
@@ -111,12 +113,12 @@ GET /health
 
 ## 5. 消息流
 
-1. SDK `onMessage` 收到文本消息
-2. `dispatcher` 调 `bot.sendTyping(user_id)`
-3. 调 agent webhook（超时 60s）；等待期间每 5s 重发一次 typing（status=1）作为 keepalive（协议要求）
-4. 拿到 reply → `bot.reply(msg, text)`（SDK 自动注入 context_token 并取消 typing）
-5. 异常路径 → `bot.stopTyping(user_id)` + 错误文案回复
-6. 媒体消息 → 直接回复"暂不支持该消息类型"
+1. SDK `onMessage` 收到消息
+2. 判定消息类型：`text`，或 `voice` 且有转写文本（`msg.text !== "[voice]"`）→ 按文本流程处理；其他类型（含无转写的 voice）→ 回复"暂不支持该消息类型"
+3. `dispatcher` 调 `bot.sendTyping(user_id)`
+4. 调 agent webhook（超时 60s）；等待期间每 5s 重发一次 typing（status=1）作为 keepalive（协议要求）
+5. 拿到 reply → `chunkText(reply)` 按语义边界预切（≤2000 字符/段，优先 `\n\n`，其次 `\n`，再次空格，都不行才硬切）→ 逐段 `bot.reply(msg, chunk)`（SDK 自动注入 context_token 并取消 typing）
+6. 异常路径 → `bot.stopTyping(user_id)` + 错误文案回复；webhook 与微信侧发送的错误日志均带 `user_id` 上下文
 
 ## 6. 组件划分（每个网关 4 个模块）
 
@@ -153,8 +155,8 @@ GET /health
 
 ## 10. 明确排除（YAGNI）
 
-- 媒体消息（图片/文件/语音）收发
+- 图片/文件/视频消息收发；语音发送（语音接收的转写文本已按文本处理）
 - 多 agent 路由（前缀路由、会话绑定）
-- 消息队列、流式回复（GENERATING）
+- 消息队列、流式回复（GENERATING，协议实测微信客户端不渲染更新）
 - HTTP 鉴权（仅监听 127.0.0.1）
 - 进程守护 / 自动重启
