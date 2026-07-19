@@ -40,6 +40,10 @@ export function createServer(bot: BotLike, opts: ServerOptions): http.Server {
         sendJson(res, 400, { ok: false, error: "invalid json" });
         return;
       }
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        sendJson(res, 400, { ok: false, error: "user_id and text are required" });
+        return;
+      }
       if (typeof parsed.user_id !== "string" || !parsed.user_id ||
           typeof parsed.text !== "string" || !parsed.text) {
         sendJson(res, 400, { ok: false, error: "user_id and text are required" });

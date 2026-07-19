@@ -69,6 +69,20 @@ test("POST /send with missing fields returns 400", async () => {
   });
 });
 
+test("POST /send with null body returns 400 and server stays alive", async () => {
+  const server = createServer(new FakeBot(), serverOpts);
+  await withListeningServer(server, async (url) => {
+    const res = await fetch(`${url}/send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "null",
+    });
+    assert.equal(res.status, 400);
+    const health = await fetch(`${url}/health`);
+    assert.equal(health.status, 200);
+  });
+});
+
 test("unknown path returns 404", async () => {
   const server = createServer(new FakeBot(), serverOpts);
   await withListeningServer(server, async (url) => {
