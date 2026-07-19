@@ -4,3 +4,4 @@ __pycache__/
 .credentials/
 *.pyc
 *.egg-info/
+docs/
