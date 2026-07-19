@@ -1,4 +1,4 @@
-# ibotagent — WeChat Agent Gateway
+# wxgate — WeChat Agent Gateway
 
 让所有 agent 通过统一的本地 HTTP 接口接入微信（基于微信 iLink Bot API 与 [epiral/weixin-bot](https://github.com/epiral/weixin-bot) SDK）。
 

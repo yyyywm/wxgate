@@ -34,7 +34,7 @@
 
 ```json
 {
-  "name": "gateway-node",
+  "name": "wxgate-node",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -850,7 +850,7 @@ git commit -m "feat(node): wire bot adapter and main entrypoint"
 
 ```toml
 [project]
-name = "gateway-py"
+name = "wxgate-py"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
@@ -1669,7 +1669,7 @@ git commit -m "feat: add echo agent example for contract verification"
 `README.md`：
 
 ```markdown
-# ibotagent — WeChat Agent Gateway
+# wxgate — WeChat Agent Gateway
 
 让所有 agent 通过统一的本地 HTTP 接口接入微信（基于微信 iLink Bot API 与 [epiral/weixin-bot](https://github.com/epiral/weixin-bot) SDK）。
 
