@@ -45,7 +45,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pinixai/weixin-bot": "^1.2.0"
+    "@pinixai/weixin-bot": "1.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -605,6 +605,20 @@ test("POST /send with missing fields returns 400", async () => {
   });
 });
 
+test("POST /send with null body returns 400 and server stays alive", async () => {
+  const server = createServer(new FakeBot(), serverOpts);
+  await withListeningServer(server, async (url) => {
+    const res = await fetch(`${url}/send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "null",
+    });
+    assert.equal(res.status, 400);
+    const health = await fetch(`${url}/health`);
+    assert.equal(health.status, 200);
+  });
+});
+
 test("unknown path returns 404", async () => {
   const server = createServer(new FakeBot(), serverOpts);
   await withListeningServer(server, async (url) => {
@@ -664,6 +678,10 @@ export function createServer(bot: BotLike, opts: ServerOptions): http.Server {
         parsed = JSON.parse(await readBody(req));
       } catch {
         sendJson(res, 400, { ok: false, error: "invalid json" });
+        return;
+      }
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        sendJson(res, 400, { ok: false, error: "user_id and text are required" });
         return;
       }
       if (typeof parsed.user_id !== "string" || !parsed.user_id ||
@@ -1367,6 +1385,13 @@ async def test_send_missing_fields_returns_400():
         assert resp.status == 400
 
 
+async def test_send_non_object_body_returns_400():
+    app = create_app(FakeBot(), **SERVER_OPTS)
+    async with TestClient(TestServer(app)) as client:
+        resp = await client.post("/send", data="null", headers={"Content-Type": "application/json"})
+        assert resp.status == 400
+
+
 async def test_unknown_path_returns_404():
     app = create_app(FakeBot(), **SERVER_OPTS)
     async with TestClient(TestServer(app)) as client:
@@ -1401,6 +1426,8 @@ def create_app(bot: BotLike, *, credentials_dir: str, seen_users: set[str]) -> w
             body = await request.json()
         except Exception:
             return web.json_response({"ok": False, "error": "invalid json"}, status=400)
+        if not isinstance(body, dict):
+            return web.json_response({"ok": False, "error": "user_id and text are required"}, status=400)
         user_id, text = body.get("user_id"), body.get("text")
         if not isinstance(user_id, str) or not user_id or not isinstance(text, str) or not text:
             return web.json_response({"ok": False, "error": "user_id and text are required"}, status=400)
