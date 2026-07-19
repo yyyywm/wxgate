@@ -42,7 +42,8 @@
   "scripts": {
     "start": "node --experimental-strip-types src/main.ts",
     "test": "node --experimental-strip-types --test tests/**/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "postinstall": "cd node_modules/@pinixai/weixin-bot && npx tsc"
   },
   "dependencies": {
     "@pinixai/weixin-bot": "1.2.0"
