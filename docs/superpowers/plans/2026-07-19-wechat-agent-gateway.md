@@ -427,7 +427,21 @@ test("typing keepalive fires while waiting for webhook", async () => {
   assert.ok(typingCalls >= 2, `expected keepalive typing calls, got ${typingCalls}`);
   assert.deepEqual(bot.replies, ["slow"]);
 });
+
+test("wechat reply failure: no agent-down reply, no stopTyping", async () => {
+  const bot = new FakeBot();
+  bot.failNextReply = true;
+  const server = respondWith({ reply: "pong" });
+  await withListeningServer(server, async (url) => {
+    const dispatcher = createDispatcher(bot, { ...opts, agentWebhookUrl: url });
+    await dispatcher.handleMessage(textMsg());
+  });
+  assert.ok(!bot.replies.includes("agent 无响应，请稍后再试"));
+  assert.ok(!bot.calls.includes("stop:u1"));
+});
 ```
+
+（注：FakeBot 需增加 `failNextReply = false` 开关——reply 时若开启则抛错并重置、不记录 calls/replies。该测试在旧实现上必须 RED。）
 
 - [ ] **Step 3: 跑测试确认失败**
 
@@ -452,12 +466,12 @@ const UNSUPPORTED_REPLY = "暂不支持该消息类型";
 const AGENT_DOWN_REPLY = "agent 无响应，请稍后再试";
 
 export function createDispatcher(bot: BotLike, opts: DispatcherOptions) {
-  const seenUsers = new Set<string>();
+  const seenUsers = new Set<string>(); // 进程生命周期内增长，供 /health 的 cached_users
 
   async function handleMessage(msg: IncomingMessageLike): Promise<void> {
     seenUsers.add(msg.userId);
     if (msg.type !== "text") {
-      await bot.reply(msg, UNSUPPORTED_REPLY);
+      await bot.reply(msg, UNSUPPORTED_REPLY).catch(() => {});
       return;
     }
     await bot.sendTyping(msg.userId).catch(() => {});
@@ -476,7 +490,9 @@ export function createDispatcher(bot: BotLike, opts: DispatcherOptions) {
         opts.webhookTimeoutMs,
       );
       if (reply) {
-        await bot.reply(msg, reply); // reply 自动取消 typing
+        await bot.reply(msg, reply).catch((err) => {
+          console.error("[gateway] wechat reply error:", err);
+        }); // reply 自动取消 typing
       } else {
         await bot.stopTyping(msg.userId).catch(() => {});
       }
@@ -1090,6 +1106,7 @@ class FakeBot:
     def __init__(self):
         self.calls: list[str] = []
         self.replies: list[str] = []
+        self.fail_next_reply = False
 
     async def send_typing(self, user_id: str) -> None:
         self.calls.append(f"typing:{user_id}")
@@ -1098,6 +1115,9 @@ class FakeBot:
         self.calls.append(f"stop:{user_id}")
 
     async def reply(self, _msg, text: str) -> None:
+        if self.fail_next_reply:
+            self.fail_next_reply = False
+            raise RuntimeError("wechat send failed")
         self.calls.append("reply")
         self.replies.append(text)
 
@@ -1175,6 +1195,17 @@ async def test_typing_keepalive_fires_while_waiting():
     typing_calls = bot.calls.count("typing:u1")
     assert typing_calls >= 2, f"expected keepalive typing calls, got {typing_calls}"
     assert bot.replies == ["slow"]
+
+
+async def test_wechat_reply_failure_no_agent_down_reply():
+    bot = FakeBot()
+    bot.fail_next_reply = True
+    app = make_agent_app({"reply": "pong"})
+    async with TestClient(TestServer(app)) as client:
+        dispatcher = create_dispatcher(bot, agent_webhook_url=str(client.make_url("/webhook")), **OPTS)
+        await dispatcher.handle_message(FakeMsg())
+    assert "agent 无响应，请稍后再试" not in bot.replies
+    assert "stop:u1" not in bot.calls
 ```
 
 - [ ] **Step 3: 跑测试确认失败**
@@ -1213,12 +1244,12 @@ class Dispatcher:
         self.agent_webhook_url = agent_webhook_url
         self.webhook_timeout_ms = webhook_timeout_ms
         self.typing_keepalive_ms = typing_keepalive_ms
-        self.seen_users: set[str] = set()
+        self.seen_users: set[str] = set()  # 进程生命周期内增长，供 /health 的 cached_users
 
     async def handle_message(self, msg: Any) -> None:
         self.seen_users.add(msg.user_id)
         if msg.type != "text":
-            await self.bot.reply(msg, UNSUPPORTED_REPLY)
+            await _swallow(self.bot.reply(msg, UNSUPPORTED_REPLY))
             return
         await _swallow(self.bot.send_typing(msg.user_id))
         keepalive = asyncio.create_task(self._typing_keepalive(msg.user_id))
@@ -1229,14 +1260,19 @@ class Dispatcher:
                 "text": msg.text,
                 "ts": int(time.time()),
             }, self.webhook_timeout_ms)
-            if reply:
-                await self.bot.reply(msg, reply)  # reply 自动取消 typing
-            else:
-                await _swallow(self.bot.stop_typing(msg.user_id))
         except Exception as exc:
             print(f"[gateway] agent webhook error: {exc}", file=sys.stderr)
             await _swallow(self.bot.stop_typing(msg.user_id))
             await _swallow(self.bot.reply(msg, AGENT_DOWN_REPLY))
+        else:
+            if reply:
+                try:
+                    await self.bot.reply(msg, reply)  # reply 自动取消 typing
+                except Exception as exc:
+                    # 微信侧发送失败不能误报为 agent 无响应
+                    print(f"[gateway] wechat reply error: {exc}", file=sys.stderr)
+            else:
+                await _swallow(self.bot.stop_typing(msg.user_id))
         finally:
             keepalive.cancel()
 
